@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>赛事服务中心（二处）多功能面板</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-hero">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:26px">
+          <div class="brand-mark">二处</div>
+          <div>
+            <div style="font-size:15px;font-weight:600" id="heroTitle">赛事服务中心（二处）</div>
+            <div style="font-size:11.5px;color:#7e8dab;letter-spacing:1px;margin-top:2px">SERVICE CENTER · PANEL</div>
+          </div>
+        </div>
+        <h1>干事活动、签到与考勤<br />一体化管理工作台</h1>
+        <p>活动发布 → 干事报名 → 现场扫码签到 → 会议考勤统计，全流程线上留痕。</p>
+        <ul class="hero-list">
+          <li><i>1</i><span>发布活动后干事在线报名，退出报名自动留档并提示影响</span></li>
+          <li><i>2</i><span>每场活动生成专属签到二维码，签到名单支持 Excel 导入</span></li>
+          <li><i>3</i><span>签到对象、每人限签一次、是否允许退出均可自由设置</span></li>
+          <li><i>4</i><span>会议考勤自动判定出勤 / 迟到 / 请假 / 缺勤</span></li>
+        </ul>
+      </div>
+
+      <div class="auth-form">
+        <h2>欢迎回来</h2>
+        <p class="sub">请选择身份与账号登录，管理员与干事分端使用</p>
+
+        <div class="seg">
+          <button type="button" data-role="admin" class="active">管理员端</button>
+          <button type="button" data-role="member">干事端</button>
+        </div>
+
+        <form id="loginForm">
+          <div class="field">
+            <label id="acctLabel">选择管理员账号</label>
+            <select class="select" id="accountSelect"><option value="">加载中…</option></select>
+          </div>
+          <div class="field">
+            <label>登录密码</label>
+            <input class="input" type="password" id="passcode" placeholder="请输入密码" autocomplete="current-password" />
+            <div class="hint" id="pwdHint">首次使用：最高权限账号「主任」，密码 admin123</div>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" id="loginBtn">进入工作台</button>
+          <div class="format" id="loginDesc">最高权限管理员可添加管理员、Excel 批量导入干事并生成账号。</div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script>
+    var role = 'admin';
+    var ACCOUNTS = { admins: [], members: [] };
+    var toastEl = document.getElementById('toast');
+    var toastTimer;
+
+    function toast(msg, isErr) {
+      toastEl.textContent = msg;
+      toastEl.className = 'toast show' + (isErr ? ' err' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.className = 'toast'; }, 2600);
+    }
+
+    async function request(url, opts) {
+      var res = await fetch(url, Object.assign({ credentials: 'same-origin' }, opts || {}));
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(data.error || '请求失败');
+      return data;
+    }
+
+    function fillAccounts() {
+      var list = role === 'admin' ? ACCOUNTS.admins : ACCOUNTS.members;
+      var sel = document.getElementById('accountSelect');
+      if (!list.length) {
+        sel.innerHTML = '<option value="">' +
+          (role === 'admin' ? '暂无管理员账号' : '暂无干事账号，请先由管理员添加') + '</option>';
+        return;
+      }
+      sel.innerHTML = '<option value="">请选择账号</option>' + list.map(function (a) {
+        var sub = role === 'admin' ? (a.roleLabel || '') : (a.team || '');
+        return '<option value="' + a.id + '">' + a.name + (sub ? ' · ' + sub : '') + '</option>';
+      }).join('');
+    }
+
+    function applyRole() {
+      document.getElementById('acctLabel').textContent = role === 'admin' ? '选择管理员账号' : '选择本人姓名';
+      document.getElementById('pwdHint').innerHTML = role === 'admin'
+        ? '首次使用：最高权限账号「主任」，密码 admin123'
+        : '初始密码为 1234，登录后可在账号设置中自行修改';
+      document.getElementById('loginDesc').textContent = role === 'admin'
+        ? '最高权限管理员可添加管理员、Excel 批量导入干事并生成账号。'
+        : '干事端可报名活动、退出报名、申请请假，并查看自己的出勤 / 迟到 / 请假 / 缺勤记录。';
+      document.getElementById('loginBtn').textContent = role === 'admin' ? '进入管理工作台' : '进入干事工作台';
+      fillAccounts();
+    }
+
+    document.querySelectorAll('.seg button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        role = btn.dataset.role;
+        document.querySelectorAll('.seg button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        applyRole();
+      });
+    });
+
+    (async function init() {
+      try {
+        var meta = await request('/api/members/public');
+        ACCOUNTS.admins = meta.admins || [];
+        ACCOUNTS.members = meta.members || [];
+        document.getElementById('heroTitle').textContent = meta.centerName;
+        document.title = meta.centerName + '多功能面板';
+        applyRole();
+      } catch (e) { /* 忽略 */ }
+    })();
+
+    document.getElementById('loginForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var id = document.getElementById('accountSelect').value;
+      var pwd = document.getElementById('passcode').value;
+      if (!id) return toast(role === 'admin' ? '请选择管理员账号' : '请选择本人姓名', true);
+      if (!pwd) return toast('请输入密码', true);
+      var btn = document.getElementById('loginBtn');
+      try {
+        btn.disabled = true;
+        await request('/api/auth/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: role, memberId: id, passcode: pwd })
+        });
+        location.href = '/app';
+      } catch (err) {
+        toast(err.message, true);
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

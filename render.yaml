@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sports-service-center
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.1
+      - key: TZ
+        value: Asia/Shanghai
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

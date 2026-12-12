@@ -1,0 +1,6 @@
+node_modules/
+data/
+*.exe
+cf2.exe
+*.log
+.DS_Store
