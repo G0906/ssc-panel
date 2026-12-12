@@ -1,0 +1,19 @@
+name: deploy
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-audit --no-fund
+      - name: Deploy to Netlify
+        run: npx --yes netlify-cli@latest deploy --prod --dir=public --functions=netlify/functions --message "actions deploy"
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: bf1cfbf4-885a-45cd-903c-1b8004843fd4
