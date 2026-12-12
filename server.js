@@ -145,7 +145,14 @@ function serveStatic(req, res, pathname) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
+let ready = null;
+function ensureReady() {
+  if (!ready) ready = store.init();
+  return ready;
+}
+
+async function handle(req, res) {
+  await ensureReady();
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
   const pathname = decodeURIComponent(url.pathname);
 
@@ -162,6 +169,7 @@ const server = http.createServer(async (req, res) => {
     const query = Object.fromEntries(url.searchParams.entries());
     const ctx = { req, res, params, query, body };
     const result = await match.handler(ctx);
+    await store.flush();
 
     if (match.opts.csv && result && result.csv !== undefined) {
       res.writeHead(200, {
@@ -185,26 +193,31 @@ const server = http.createServer(async (req, res) => {
     console.error('[error]', err);
     sendJSON(res, 500, { error: '服务器内部错误：' + err.message });
   }
-});
+}
 
-store.init().then(() => {
-  server.listen(PORT, HOST, () => {
-    const nets = os.networkInterfaces();
-    const ips = [];
-    Object.keys(nets).forEach((name) => {
-      (nets[name] || []).forEach((n) => {
-        if (n.family === 'IPv4' && !n.internal) ips.push(n.address);
+module.exports = { handle, ensureReady };
+
+// 本地直接运行时启动 HTTP 服务；部署到 Vercel 时只导出 handle
+if (require.main === module) {
+  ensureReady().then(() => {
+    http.createServer(handle).listen(PORT, HOST, () => {
+      const nets = os.networkInterfaces();
+      const ips = [];
+      Object.keys(nets).forEach((name) => {
+        (nets[name] || []).forEach((n) => {
+          if (n.family === 'IPv4' && !n.internal) ips.push(n.address);
+        });
       });
+      console.log('');
+      console.log('  赛事服务中心（二处）多功能面板 已启动');
+      console.log('  ------------------------------------------');
+      console.log('  本机访问:   http://localhost:' + PORT);
+      ips.forEach((ip) => console.log('  局域网访问: http://' + ip + ':' + PORT + '  （手机扫码需用此地址）'));
+      console.log('  数据文件:   ' + store.DB_FILE);
+      console.log('  云端存储:   ' + (process.env.UPSTASH_REDIS_REST_URL ? '已启用' : '未启用（仅本地文件）'));
+      console.log('  默认账号:   主任 / admin123（最高权限管理员）');
+      console.log('  默认密码:   干事 1234（登录后可自行修改）');
+      console.log('');
     });
-    console.log('');
-    console.log('  赛事服务中心（二处）多功能面板 已启动');
-    console.log('  ------------------------------------------');
-    console.log('  本机访问:   http://localhost:' + PORT);
-    ips.forEach((ip) => console.log('  局域网访问: http://' + ip + ':' + PORT + '  （手机扫码需用此地址）'));
-    console.log('  数据文件:   ' + store.DB_FILE);
-    console.log('  云端存储:   ' + (process.env.UPSTASH_REDIS_REST_URL ? '已启用' : '未启用（仅本地文件）'));
-    console.log('  默认账号:   主任 / admin123（最高权限管理员）');
-    console.log('  默认密码:   干事 1234（登录后可自行修改）');
-    console.log('');
   });
-});
+}

@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "builds": [
+    { "src": "api/index.js", "use": "@vercel/node" },
+    { "src": "public/**", "use": "@vercel/static" }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/index.js" },
+    { "src": "/(login|app|checkin)$", "dest": "/public/$1.html" },
+    { "src": "^/$", "dest": "/public/login.html" },
+    { "src": "/(.*\\.(css|js|html|png|jpg|jpeg|svg|ico|json))$", "dest": "/public/$1" }
+  ]
+}
